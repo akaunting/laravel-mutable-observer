@@ -17,8 +17,10 @@ This package allows you to `mute` and `unmute` specific observer events at will.
 - ✅ **Mute specific events** - Target individual observer methods
 - ✅ **Mute all events** - Silence entire observers with a single call
 - ✅ **Framework integration** - Seamlessly works with Laravel's observer system
-- ✅ **Laravel 9-12 support** - Compatible with all modern Laravel versions
-- ✅ **PHP 8.0-8.4 support** - Uses modern PHP features like readonly properties
+- ✅ **Dependency injection friendly** - Observers with constructor dependencies can be muted
+- ✅ **Respects after-commit observers** - Unmuted events still wait for the transaction to commit
+- ✅ **Laravel 10.30+, 11, 12 and 13 support**
+- ✅ **PHP 8.2+ support**
 - ✅ **Type-safe** - Full type declarations for better IDE support
 - ✅ **Zero dependencies** - Only requires Laravel framework
 - ✅ **Well tested** - Comprehensive test coverage
@@ -149,18 +151,18 @@ class UserTest extends TestCase
 #### Bulk Operations
 
 ```php
-// Disable observer for bulk operations
+// Disable the observer while importing many records
 UserObserver::mute();
 
-User::insert([
-    ['name' => 'User 1', 'email' => 'user1@example.com'],
-    ['name' => 'User 2', 'email' => 'user2@example.com'],
-    ['name' => 'User 3', 'email' => 'user3@example.com'],
-]);
-// No observers triggered, much faster
+foreach ($rows as $row) {
+    User::create($row);
+}
+// No observer methods called
 
 UserObserver::unmute();
 ```
+
+> Query builder methods such as `User::insert()` never fire model events, so they need no muting.
 
 #### Conditional Muting
 
@@ -199,7 +201,7 @@ UserObserver::mute(Mutable::WILDCARD_EVENT); // Same as mute()
 
 ### `Mutable::mute($events = null)`
 
-Mutes the specified observer events.
+Mutes the specified observer events. Each call replaces the events muted by the previous call: `mute('created')` followed by `mute('updated')` leaves only `updated` muted.
 
 **Parameters:**
 - `$events` (string|array|null) - The events to mute. Pass `null` or no arguments to mute all events.
@@ -215,7 +217,7 @@ UserObserver::mute(['created', 'updated']); // Mute multiple events
 
 ### `Mutable::unmute()`
 
-Unmutes all previously muted observer events.
+Unmutes all previously muted observer events and restores whatever the container held for the observer before it was muted (a singleton keeps its instance, a custom binding keeps working). Calling it on an observer that is not muted does nothing.
 
 **Returns:** void
 
@@ -232,8 +234,15 @@ A constant representing the wildcard event that mutes all observer methods.
 
 ## Requirements
 
-- PHP 8.0 or higher
-- Laravel 9.0 or higher
+- PHP 8.2 or higher (8.3 or higher for Laravel 13)
+- Laravel 10.30 or higher, 11, 12 or 13
+
+## Upgrading from 3.x
+
+- PHP 8.2 and Laravel 10.30 are now the minimum versions. Stay on 3.x (or 2.x) for older versions.
+- `ProxyManager::register(object $target, array $events)` and `ProxyManager::unregister(object $target)` were replaced by `ProxyManager::mute(string $class, array $events)` and `ProxyManager::unmute(string $class)`. Code that only uses `Observer::mute()` and `Observer::unmute()` needs no change.
+- `Proxy` is no longer bound in the container; the manager creates proxies itself.
+- `unmute()` no longer leaves a shared instance of the observer behind in the container.
 
 ## Code Quality
 
@@ -242,8 +251,7 @@ This package maintains the highest code quality standards:
 - ✅ **PHPStan Level Max** - Maximum static analysis level
 - ✅ **Psalm Level 1** - Strictest type checking
 - ✅ **PHP CS Fixer** - PSR-12 compliant code style
-- ✅ **Infection** - Mutation testing with 90%+ MSI
-- ✅ **100% Test Coverage** - Comprehensive test suite
+- ✅ **100% Test Coverage** - Unit tests plus end-to-end tests against real Eloquent models
 - ✅ **Strict Types** - All files use `declare(strict_types=1)`
 
 ### Running Quality Checks
@@ -260,7 +268,6 @@ composer phpstan           # Run PHPStan only
 composer psalm             # Run Psalm only
 composer format            # Fix code style issues
 composer format:check      # Check code style without fixing
-composer infection         # Run mutation testing
 
 # Using Makefile (Unix/Mac/WSL)
 make quality              # Run all quality checks
@@ -272,7 +279,13 @@ make help                 # Show all available commands
 
 ## How It Works
 
-The package uses a proxy pattern to intercept calls to your observer methods. When you call `mute()`, it registers a proxy in Laravel's service container that swallows the specified events. When you call `unmute()`, it removes the proxy and restores normal observer functionality.
+Laravel resolves an observer from the service container every time one of its events fires. When you call `mute()`, the package resolves your observer (with its dependencies) and binds a proxy under the observer's class name. The proxy swallows the muted events and forwards everything else, including properties such as `$afterCommit`, to the real observer. When you call `unmute()`, the container is put back exactly as it was.
+
+### Limitations
+
+- While an observer is muted, resolving it from the container (`app(UserObserver::class)`) returns the proxy, not a `UserObserver` instance. Code that type-hints the observer class itself will receive the proxy during that time.
+- Queued observers (`ShouldQueue`) run in a queue worker, a separate process that does not see the mute.
+- The mute lives in the container. In long-running processes such as Octane or queue workers, always unmute (see Best Practices below).
 
 ## Best Practices
 
@@ -333,7 +346,7 @@ Pull requests are more than welcome. You must follow the PSR coding standards.
 
 ## Security
 
-Please review [our security policy](https://github.com/akaunting/laravel-sortable/security/policy) on how to report security vulnerabilities.
+Please review [our security policy](https://github.com/akaunting/laravel-mutable-observer/security/policy) on how to report security vulnerabilities.
 
 ## Credits
 

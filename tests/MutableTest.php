@@ -1,9 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Akaunting\MutableObserver\Tests;
 
 use Akaunting\MutableObserver\Traits\Mutable;
-use Orchestra\Testbench\TestCase;
 
 class MutableTest extends TestCase
 {

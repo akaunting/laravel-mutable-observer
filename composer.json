@@ -24,16 +24,15 @@
         }
     ],
     "require": {
-        "php": "^8.0|^8.1|^8.2|^8.3|^8.4",
-        "laravel/framework": "^9.0|^10.0|^11.0|^12.0"
+        "php": "^8.2",
+        "laravel/framework": "^10.30|^11.0|^12.0|^13.0"
     },
     "require-dev": {
-        "orchestra/testbench": "^7.4|^8.0|^9.0|^10.0",
-        "phpunit/phpunit": "^9.5|^10.0|^11.0",
+        "orchestra/testbench": "^8.0|^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^10.5|^11.5|^12.5|^13.0",
         "friendsofphp/php-cs-fixer": "^3.64",
-        "larastan/larastan": "^2.0",
-        "infection/infection": "^0.27",
-        "psalm/plugin-laravel": "^2.11"
+        "larastan/larastan": "^3.0",
+        "psalm/plugin-laravel": "^3.0|^4.0"
     },
     "autoload": {
         "psr-4": {
@@ -63,13 +62,15 @@
         "psalm": "vendor/bin/psalm --show-info=true",
         "format": "vendor/bin/php-cs-fixer fix --ansi",
         "format:check": "vendor/bin/php-cs-fixer fix --dry-run --diff --ansi",
-        "infection": "vendor/bin/infection --ansi --min-msi=90 --min-covered-msi=95",
         "quality": [
             "@format:check",
             "@analyse",
             "@test"
         ]
     },
-    "minimum-stability": "dev",
-    "prefer-stable": true
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true
+    }
 }

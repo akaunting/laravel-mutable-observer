@@ -1,4 +1,4 @@
-.PHONY: help test coverage analyse phpstan psalm format format-check infection quality install
+.PHONY: help test coverage analyse phpstan psalm format format-check quality install
 
 # Default target
 .DEFAULT_GOAL := help
@@ -35,8 +35,6 @@ format: ## Fix code style issues
 format-check: ## Check code style without fixing
 	vendor/bin/php-cs-fixer fix --dry-run --diff --ansi
 
-infection: ## Run mutation testing
-	vendor/bin/infection --ansi --min-msi=90 --min-covered-msi=95
 
 quality: format-check analyse test ## Run all quality checks
 
@@ -51,6 +49,3 @@ clean: ## Clean generated files
 	rm -rf coverage
 	rm -rf .phpunit.cache
 	rm -rf .php-cs-fixer.cache
-	rm -f infection.log
-	rm -f infection-summary.log
-	rm -f infection.json

@@ -7,61 +7,44 @@ namespace Akaunting\MutableObserver\Traits;
 use Akaunting\MutableObserver\ProxyManager;
 
 /**
- * Mutable Trait.
- *
- * Adds mute/unmute functionality to observer classes.
- * Allows temporarily disabling observer events.
+ * Adds mute() and unmute() to an observer class.
  */
 trait Mutable
 {
     /**
-     * Wildcard event that mutes all events.
-     *
-     * @var string
+     * Mutes every event of the observer.
      */
     public const WILDCARD_EVENT = '*';
 
     /**
-     * Mute the specified observer events.
+     * Mute the given events of this observer, replacing any events muted before.
      *
-     * @param  string|array<int, string>|null  $events  The events to mute, or null for all events
-     * @return void
+     * @param string|array<int, string>|null $events The events to mute, or null for all of them
      */
     public static function mute(string|array|null $events = null): void
     {
-        $instance = new static();
-
-        app(ProxyManager::class)->register($instance, static::normalizeEvents($events));
+        app(ProxyManager::class)->mute(static::class, static::normalizeEvents($events));
     }
 
     /**
-     * Unmute all observer events.
-     *
-     * @return void
+     * Unmute every event of this observer.
      */
     public static function unmute(): void
     {
-        $instance = new static();
-
-        app(ProxyManager::class)->unregister($instance);
+        app(ProxyManager::class)->unmute(static::class);
     }
 
     /**
-     * Normalize events to array format.
+     * @param string|array<int, string>|null $events
      *
-     * @param  string|array<int, string>|null  $events  The events to normalize
-     * @return array<int, string>  The normalized events array
+     * @return array<int, string>
      */
     protected static function normalizeEvents(string|array|null $events): array
     {
-        if (is_null($events)) {
-            $events = [self::WILDCARD_EVENT];
+        if ($events === null) {
+            return [self::WILDCARD_EVENT];
         }
 
-        if (! is_array($events)) {
-            $events = [$events];
-        }
-
-        return $events;
+        return array_values((array) $events);
     }
 }
