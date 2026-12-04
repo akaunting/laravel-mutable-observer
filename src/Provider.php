@@ -5,41 +5,29 @@ declare(strict_types=1);
 namespace Akaunting\MutableObserver;
 
 use Illuminate\Contracts\Support\DeferrableProvider;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Mutable Observer Service Provider.
- *
- * Registers the proxy manager and proxy bindings for mutable observers.
+ * Registers the proxy manager that mutes and unmutes observers.
  */
-class Provider extends ServiceProvider implements DeferrableProvider
+final class Provider extends ServiceProvider implements DeferrableProvider
 {
-    /**
-     * Register the application services.
-     *
-     * @return void
-     */
+    #[\Override]
     public function register(): void
     {
-        $this->app->singleton(ProxyManager::class, function ($app) {
-            return new ProxyManager($app);
-        });
-
-        $this->app->bind(Proxy::class, function ($app, $parameters) {
-            return new Proxy($parameters['target'], $parameters['events']);
-        });
+        $this->app->singleton(
+            ProxyManager::class,
+            static fn (Application $app): ProxyManager => new ProxyManager($app)
+        );
     }
 
     /**
-     * Get the services provided by the provider.
-     *
      * @return array<int, class-string>
      */
+    #[\Override]
     public function provides(): array
     {
-        return [
-            ProxyManager::class,
-            Proxy::class,
-        ];
+        return [ProxyManager::class];
     }
 }

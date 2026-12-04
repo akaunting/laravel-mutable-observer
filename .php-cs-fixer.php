@@ -18,7 +18,7 @@ $finder = Finder::create()
 return (new Config())
     ->setRules([
         '@PSR12' => true,
-        '@PHP80Migration' => true,
+        '@PHP82Migration' => true,
         '@PHP80Migration:risky' => true,
         'array_syntax' => ['syntax' => 'short'],
         'binary_operator_spaces' => [
@@ -42,7 +42,7 @@ return (new Config())
             'spacing' => 'one',
         ],
         'declare_strict_types' => true,
-        'function_typehint_space' => true,
+        'type_declaration_spaces' => true,
         'general_phpdoc_tag_rename' => true,
         'heredoc_to_nowdoc' => true,
         'include' => true,
@@ -138,7 +138,7 @@ return (new Config())
         'phpdoc_var_without_name' => true,
         'return_type_declaration' => true,
         'short_scalar_cast' => true,
-        'single_blank_line_before_namespace' => true,
+        'blank_lines_before_namespace' => true,
         'single_class_element_per_statement' => [
             'elements' => ['const', 'property'],
         ],

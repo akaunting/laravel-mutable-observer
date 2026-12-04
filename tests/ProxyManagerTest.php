@@ -1,70 +1,114 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Akaunting\MutableObserver\Tests;
 
+use Akaunting\MutableObserver\AfterCommitProxy;
 use Akaunting\MutableObserver\Proxy;
 use Akaunting\MutableObserver\ProxyManager;
-use Orchestra\Testbench\TestCase;
+use Akaunting\MutableObserver\Tests\Fixtures\Observers\AfterCommitInterfaceObserver;
+use Akaunting\MutableObserver\Tests\Fixtures\Observers\AfterCommitPropertyObserver;
+use Akaunting\MutableObserver\Tests\Fixtures\Observers\UserObserver;
 
 class ProxyManagerTest extends TestCase
 {
-    public function testItRegistersProxyManager(): void
+    private function manager(): ProxyManager
     {
-        $app = $this->resolveApplication();
-
-        $manager = new ProxyManager($app);
-        $manager->register(new ProxyManagerTarget, ['deleted', 'saved']);
-
-        $this->assertInstanceOf(Proxy::class, $app->make(ProxyManagerTarget::class));
+        return $this->app->make(ProxyManager::class);
     }
 
-    public function testItUnregistersProxyManager(): void
+    public function testMuteBindsAProxyForTheObserver(): void
     {
-        $app = $this->resolveApplication();
+        $this->manager()->mute(UserObserver::class, ['created']);
 
-        $manager = new ProxyManager($app);
-        $manager->unregister(new ProxyManagerTarget);
+        $proxy = $this->app->make(UserObserver::class);
 
-        $this->assertInstanceOf(ProxyManagerTarget::class, $app->make(ProxyManagerTarget::class));
+        $this->assertInstanceOf(Proxy::class, $proxy);
+        $this->assertSame(['created'], $proxy->getState()->getEvents());
     }
 
-    public function testItRegistersAndUnregistersMultipleTimes(): void
+    public function testMuteAddsToThePreviouslyMutedEvents(): void
     {
-        $app = $this->resolveApplication();
-        $manager = new ProxyManager($app);
-        $target = new ProxyManagerTarget;
+        $this->manager()->mute(UserObserver::class, ['created']);
+        $this->manager()->mute(UserObserver::class, ['updated', 'deleted']);
 
-        $manager->register($target, ['created']);
-        $this->assertInstanceOf(Proxy::class, $app->make(ProxyManagerTarget::class));
-
-        $manager->unregister($target);
-        $this->assertInstanceOf(ProxyManagerTarget::class, $app->make(ProxyManagerTarget::class));
-
-        $manager->register($target, ['updated']);
-        $this->assertInstanceOf(Proxy::class, $app->make(ProxyManagerTarget::class));
+        $this->assertSame(
+            ['created', 'updated', 'deleted'],
+            $this->app->make(UserObserver::class)->getState()->getEvents()
+        );
     }
 
-    public function testItRegistersProxyWithMultipleEvents(): void
+    public function testMutingNoEventsDoesNotBindAProxy(): void
     {
-        $app = $this->resolveApplication();
-        $manager = new ProxyManager($app);
+        $this->manager()->mute(UserObserver::class, []);
 
-        $manager->register(new ProxyManagerTarget, ['created', 'updated', 'deleted']);
-
-        $this->assertInstanceOf(Proxy::class, $app->make(ProxyManagerTarget::class));
+        $this->assertFalse($this->manager()->isMuted(UserObserver::class));
+        $this->assertInstanceOf(UserObserver::class, $this->app->make(UserObserver::class));
     }
 
-    public function testItRegistersProxyWithWildcard(): void
+    public function testUnmutingNoEventsChangesNothing(): void
     {
-        $app = $this->resolveApplication();
-        $manager = new ProxyManager($app);
+        $this->manager()->mute(UserObserver::class, ['created']);
+        $this->manager()->unmute(UserObserver::class, []);
 
-        $manager->register(new ProxyManagerTarget, ['*']);
-
-        $this->assertInstanceOf(Proxy::class, $app->make(ProxyManagerTarget::class));
+        $this->assertTrue($this->manager()->isMuted(UserObserver::class, 'created'));
     }
-}
 
-class ProxyManagerTarget
-{
+    public function testUnmutingEventsOfAnObserverThatIsNotMutedDoesNothing(): void
+    {
+        $this->manager()->unmute(UserObserver::class, ['created']);
+
+        $this->assertFalse($this->manager()->isMuted(UserObserver::class));
+        $this->assertFalse($this->app->isShared(UserObserver::class));
+    }
+
+    public function testUnmuteAllRestoresEveryObserver(): void
+    {
+        $this->manager()->mute(UserObserver::class, ['*']);
+        $this->manager()->mute(AfterCommitPropertyObserver::class, ['created']);
+
+        $this->manager()->unmuteAll();
+
+        $this->assertFalse($this->manager()->isMuted(UserObserver::class));
+        $this->assertFalse($this->manager()->isMuted(AfterCommitPropertyObserver::class));
+        $this->assertInstanceOf(UserObserver::class, $this->app->make(UserObserver::class));
+        $this->assertInstanceOf(AfterCommitPropertyObserver::class, $this->app->make(AfterCommitPropertyObserver::class));
+    }
+
+    public function testUnmuteRemovesTheProxy(): void
+    {
+        $this->manager()->mute(UserObserver::class, ['*']);
+        $this->manager()->unmute(UserObserver::class);
+
+        $this->assertInstanceOf(UserObserver::class, $this->app->make(UserObserver::class));
+    }
+
+    public function testIsMutedReportsTheObserverState(): void
+    {
+        $this->assertFalse($this->manager()->isMuted(UserObserver::class));
+
+        $this->manager()->mute(UserObserver::class, ['*']);
+        $this->assertTrue($this->manager()->isMuted(UserObserver::class));
+
+        $this->manager()->unmute(UserObserver::class);
+        $this->assertFalse($this->manager()->isMuted(UserObserver::class));
+    }
+
+    public function testAfterCommitInterfaceObserversGetAnAfterCommitProxy(): void
+    {
+        $this->manager()->mute(AfterCommitInterfaceObserver::class, ['created']);
+
+        $this->assertInstanceOf(AfterCommitProxy::class, $this->app->make(AfterCommitInterfaceObserver::class));
+    }
+
+    public function testOtherObserversGetAPlainProxy(): void
+    {
+        $this->manager()->mute(AfterCommitPropertyObserver::class, ['created']);
+
+        $proxy = $this->app->make(AfterCommitPropertyObserver::class);
+
+        $this->assertNotInstanceOf(AfterCommitProxy::class, $proxy);
+        $this->assertTrue($proxy->afterCommit);
+    }
 }

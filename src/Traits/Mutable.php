@@ -7,61 +7,81 @@ namespace Akaunting\MutableObserver\Traits;
 use Akaunting\MutableObserver\ProxyManager;
 
 /**
- * Mutable Trait.
+ * Lets an observer's events be muted and unmuted.
  *
- * Adds mute/unmute functionality to observer classes.
- * Allows temporarily disabling observer events.
+ * Event names are the observer's method names (created, updating, ...), and
+ * are matched case-insensitively. Naming an event the observer has no method
+ * for throws an InvalidArgumentException, to catch typos.
  */
 trait Mutable
 {
     /**
-     * Wildcard event that mutes all events.
-     *
-     * @var string
+     * Mutes every event of the observer.
      */
     public const WILDCARD_EVENT = '*';
 
     /**
-     * Mute the specified observer events.
+     * Mute the given events of this observer, in addition to those already muted.
      *
-     * @param  string|array<int, string>|null  $events  The events to mute, or null for all events
-     * @return void
+     * @param string|array<int, string>|null $events The events to mute, or null for all of them
      */
     public static function mute(string|array|null $events = null): void
     {
-        $instance = new static();
-
-        app(ProxyManager::class)->register($instance, static::normalizeEvents($events));
+        app(ProxyManager::class)->mute(static::class, static::normalizeEvents($events));
     }
 
     /**
-     * Unmute all observer events.
+     * Unmute the given events of this observer, or all of them.
      *
-     * @return void
+     * @param string|array<int, string>|null $events The events to unmute, or null for all of them
      */
-    public static function unmute(): void
+    public static function unmute(string|array|null $events = null): void
     {
-        $instance = new static();
-
-        app(ProxyManager::class)->unregister($instance);
+        app(ProxyManager::class)->unmute(
+            static::class,
+            $events === null ? null : static::normalizeEvents($events)
+        );
     }
 
     /**
-     * Normalize events to array format.
+     * Whether any event of this observer is muted, or whether the given event is.
+     */
+    public static function isMuted(?string $event = null): bool
+    {
+        return app(ProxyManager::class)->isMuted(static::class, $event);
+    }
+
+    /**
+     * Run the callback with the given events muted, then put back what was muted before,
+     * even when the callback throws.
      *
-     * @param  string|array<int, string>|null  $events  The events to normalize
-     * @return array<int, string>  The normalized events array
+     * @template TReturn
+     *
+     * @param callable(): TReturn            $callback
+     * @param string|array<int, string>|null $events   The events to mute, or null for all of them
+     *
+     * @return TReturn
+     */
+    public static function withoutEvents(callable $callback, string|array|null $events = null): mixed
+    {
+        return app(ProxyManager::class)->withoutEvents(
+            static::class,
+            $callback,
+            $events === null ? null : static::normalizeEvents($events)
+        );
+    }
+
+    /**
+     * @param string|array<int, string>|null $events
+     *
+     * @return array<int, string>
      */
     protected static function normalizeEvents(string|array|null $events): array
     {
-        if (is_null($events)) {
-            $events = [self::WILDCARD_EVENT];
+        if ($events === null) {
+            return [self::WILDCARD_EVENT];
         }
 
-        if (! is_array($events)) {
-            $events = [$events];
-        }
-
-        return $events;
+        return array_values((array) $events);
     }
 }

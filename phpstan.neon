@@ -5,33 +5,14 @@ parameters:
     level: max
     paths:
         - src
-    
-    # Type coverage
-    checkMissingIterableValueType: true
-    checkGenericClassInNonGenericObjectType: true
-    
-    # Strict rules
-    checkAlwaysTrueCheckTypeFunctionCall: true
-    checkAlwaysTrueInstanceof: true
-    checkAlwaysTrueStrictComparison: true
-    checkExplicitMixedMissingReturn: true
+
     checkFunctionNameCase: true
     checkInternalClassCaseSensitivity: true
-    checkMissingClosureNativeReturnTypehintRule: true
     checkTooWideReturnTypesInProtectedAndPublicMethods: true
     checkUninitializedProperties: true
     reportMaybesInMethodSignatures: true
     reportStaticMethodSignatures: true
-    
-    # Compatibility
-    checkPhpDocMissingParamType: true
-    checkPhpDocMethodSignatures: true
-    
-    # Ignore Laravel magic
+
     ignoreErrors:
-        - '#Call to an undefined method Illuminate\\.*#'
-        - '#Access to an undefined property Illuminate\\.*#'
-    
-    # Bootstrap
-    bootstrapFiles:
-        - vendor/autoload.php
+        # The Mutable trait is meant to be used by the application's observers, not by this package.
+        - identifier: trait.unused
