@@ -23,3 +23,16 @@
 *.scss linguist-vendored
 *.js linguist-vendored
 CHANGELOG.md export-ignore
+
+# Keep development files out of the package that Composer downloads
+/.github            export-ignore
+/tests              export-ignore
+/.editorconfig      export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/.php-cs-fixer.php  export-ignore
+/.styleci.yml       export-ignore
+/Makefile           export-ignore
+/phpstan.neon       export-ignore
+/phpunit.xml        export-ignore
+/psalm.xml          export-ignore

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Akaunting\MutableObserver\Tests;
 
+use Akaunting\MutableObserver\MuteState;
 use Akaunting\MutableObserver\Proxy;
 use BadMethodCallException;
 
@@ -13,7 +14,7 @@ class ProxyTest extends TestCase
     {
         $target = new ProxyTarget();
 
-        $actual = (new Proxy($target, ['cloaked']))->cloaked();
+        $actual = (new Proxy($target, MuteState::none()->mute(['cloaked'])))->cloaked();
 
         $this->assertNull($actual);
     }
@@ -22,7 +23,7 @@ class ProxyTest extends TestCase
     {
         $target = new ProxyTarget();
 
-        $actual = (new Proxy($target, ['cloaked']))->uncloaked();
+        $actual = (new Proxy($target, MuteState::none()->mute(['cloaked'])))->uncloaked();
 
         $this->assertSame('uncloaked', $actual);
     }
@@ -30,7 +31,7 @@ class ProxyTest extends TestCase
     public function testItSwallowsAllEvents(): void
     {
         $target = new ProxyTarget();
-        $proxy = new Proxy($target, ['*']);
+        $proxy = new Proxy($target, MuteState::none()->mute(['*']));
 
         $this->assertNull($proxy->cloaked());
         $this->assertNull($proxy->uncloaked());
@@ -42,13 +43,13 @@ class ProxyTest extends TestCase
 
         $this->expectException(BadMethodCallException::class);
 
-        (new Proxy($target, ['cloaked']))->unknown();
+        (new Proxy($target, MuteState::none()->mute(['cloaked'])))->unknown();
     }
 
     public function testItPassesArgumentsToTargetMethod(): void
     {
         $target = new ProxyTarget();
-        $proxy = new Proxy($target, ['cloaked']);
+        $proxy = new Proxy($target, MuteState::none()->mute(['cloaked']));
 
         $result = $proxy->withArguments('test', 123);
 
@@ -58,7 +59,7 @@ class ProxyTest extends TestCase
     public function testItSwallowsMethodsWithArguments(): void
     {
         $target = new ProxyTarget();
-        $proxy = new Proxy($target, ['withArguments']);
+        $proxy = new Proxy($target, MuteState::none()->mute(['withArguments']));
 
         $result = $proxy->withArguments('test', 123);
 
@@ -68,15 +69,24 @@ class ProxyTest extends TestCase
     public function testItWorksWithEmptyEventArray(): void
     {
         $target = new ProxyTarget();
-        $proxy = new Proxy($target, []);
+        $proxy = new Proxy($target, MuteState::none()->mute([]));
 
         $this->assertSame('cloaked', $proxy->cloaked());
         $this->assertSame('uncloaked', $proxy->uncloaked());
     }
 
+    public function testItMatchesEventNamesCaseInsensitively(): void
+    {
+        $proxy = new Proxy(new ProxyTarget(), MuteState::none()->mute(['CLOAKED']));
+
+        $this->assertNull($proxy->cloaked());
+        $this->assertNull($proxy->Cloaked());
+        $this->assertSame('uncloaked', $proxy->uncloaked());
+    }
+
     public function testItForwardsPropertyReads(): void
     {
-        $proxy = new Proxy(new ProxyTarget(), ['*']);
+        $proxy = new Proxy(new ProxyTarget(), MuteState::none()->mute(['*']));
 
         $this->assertTrue(isset($proxy->flag));
         $this->assertFalse(isset($proxy->missing));
@@ -86,20 +96,21 @@ class ProxyTest extends TestCase
     public function testItForwardsPropertyWrites(): void
     {
         $target = new ProxyTarget();
-        $proxy = new Proxy($target, ['*']);
+        $proxy = new Proxy($target, MuteState::none()->mute(['*']));
 
         $proxy->flag = 'changed';
 
         $this->assertSame('changed', $target->flag);
     }
 
-    public function testItExposesItsTargetAndMutedEvents(): void
+    public function testItExposesItsTargetAndState(): void
     {
         $target = new ProxyTarget();
-        $proxy = new Proxy($target, ['cloaked']);
+        $proxy = new Proxy($target, MuteState::none()->mute(['cloaked']));
 
         $this->assertSame($target, $proxy->getTarget());
-        $this->assertSame(['cloaked'], $proxy->getMutedEvents());
+        $this->assertTrue($proxy->getState()->isMuted('cloaked'));
+        $this->assertFalse($proxy->getState()->isMuted('uncloaked'));
     }
 }
 

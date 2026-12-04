@@ -16,12 +16,12 @@ use BadMethodCallException;
 class Proxy
 {
     /**
-     * @param object             $target The real observer
-     * @param array<int, string> $events The muted events, or ['*'] for all of them
+     * @param object    $target The real observer
+     * @param MuteState $state  Which events are muted
      */
     public function __construct(
         private readonly object $target,
-        private readonly array $events = []
+        private readonly MuteState $state
     ) {
     }
 
@@ -34,7 +34,7 @@ class Proxy
      */
     public function __call(string $name, array $arguments): mixed
     {
-        if ($this->isMuted($name)) {
+        if ($this->state->isMuted($name)) {
             return null;
         }
 
@@ -73,17 +73,10 @@ class Proxy
     }
 
     /**
-     * The events this proxy swallows.
-     *
-     * @return array<int, string>
+     * Which events this proxy swallows.
      */
-    public function getMutedEvents(): array
+    public function getState(): MuteState
     {
-        return $this->events;
-    }
-
-    protected function isMuted(string $name): bool
-    {
-        return in_array('*', $this->events, true) || in_array($name, $this->events, true);
+        return $this->state;
     }
 }
